@@ -1,0 +1,55 @@
+I want you to act as a senior full-stack developer. Build a complete, fully functional web application inspired by iLovePDF (https://www.ilovepdf.com/). The goal is to create a website where users can perform various PDF operations perfectly.
+
+**Core Requirements:**
+- The website must be responsive and have a clean, modern UI similar to the reference site.
+- All processing must happen **client-side** where possible (using JavaScript libraries) to ensure user privacy and file security. No files should be uploaded to a server unless absolutely necessary. If server-side is needed, simulate or state so clearly.
+- Provide clear status updates (loading, success, error) for every operation.
+- Ensure the final converted/edited file is automatically downloaded to the user's device.
+
+**Required Features (Must work perfectly, fixing the issues mentioned below):**
+
+1.  **PDF to Word (PDF to DOCX):**
+    - Convert PDF to a fully **editable** Word document (.docx).
+    - **Critical Fix:** Do NOT convert the PDF to an image inside the Word file. All text, selectable elements, and the document structure must be transferred as real text and editable objects.
+    - The output Word file must retain the original PDF's **formatting, layout, fonts, and design as much as possible** (same-to-same). No blank pages. All original text must appear.
+
+2.  **PDF to JPG (PDF to Image):**
+    - Convert each page of the PDF to a high-quality JPG image.
+    - **Fix the font change issue:** The text in the output JPG image should look exactly as it does in the source PDF.
+
+3.  **Merge PDF:**
+    - Allow users to select multiple PDF files.
+    - **Fix the double-selection bug:** User should select each file only once.
+    - Merge them into a single PDF in the user-defined order (allow drag-and-drop to reorder).
+
+4.  **Split PDF:**
+    - Allow users to split a PDF by page ranges (e.g., 1-3, 4-5, 6-8).
+    - **Fix the download issue:** User should be able to download **n number of resulting PDF parts** (e.g., if splitting into 3 parts, provide a zip file with all 3, or individual download buttons for each).
+
+5.  **Extract PDF:**
+    - Let users extract specific pages from a PDF.
+    - **Fix: User selects specific page numbers (e.g., 1, 3, 5-7) and downloads only those pages as a new, valid PDF.**
+
+6.  **PDF to PowerPoint (PDF to PPTX):**
+    - Convert PDF to a PowerPoint presentation file.
+    - **Fix:** This function must work. Each PDF page should become a separate, editable slide in PPTX format.
+
+7.  **Edit PDF (Make Robust):**
+    - Provide basic but robust editing features directly in the browser:
+        - Add, remove, or edit text (with a simple text tool).
+        - Add freehand drawing or shapes (highlight, underline, square).
+        - Add an image overlay on the PDF.
+        - Rotate, delete, or reorder pages.
+        - These edits must be saved correctly into a new downloadable PDF.
+
+**Technical Suggestions (You can choose the best libraries):**
+- Use `pdf-lib` for PDF manipulation (merge, split, extract, edit).
+- Use `mammoth.js` or `pdf2docx` (conceptually) but for a real client-side PDF to Word conversion that retains text, you can mention using a service worker or simulate with a comment. *For actual implementation, state clearly if a server-side API is required for complex formats like DOCX and PPTX.* For the prompt's sake, use `pdf-to-docx-converter` or similar client-side libraries, acknowledging limitations.
+- Use `pdf.js` from Mozilla for PDF rendering (to JPG, for edit preview).
+- Use `pptxgen.js` to create PowerPoint files from extracted PDF text/images.
+
+**User Experience & Quality Assurance:**
+- After any fix is applied (like the PDF to Word "no blank page" fix), the system should automatically or provide a way for the user to **verify** that the problem is resolved (e.g., display a success message with a thumbnail of the first page of the output).
+- Ensure all features work without crashing or losing data.
+
+**Deliverable:** Provide the complete code (HTML, CSS, JavaScript) with clear comments. Make it a single, self-contained file I can run in a browser.
