@@ -338,59 +338,21 @@ def page_header(emoji: str, title: str, sub: str):
 
 
 def render_home():
-    left, right = st.columns([1.05, 1], gap="large")
+    st.markdown(
+        f"""
+        <div style="text-align:center; padding: 2.5rem 0 1.5rem 0;">
+            <h1>The PDF toolkit<br/>you'll <span style="color:{ACCENT};">love</span>.</h1>
+            <p class="pdfy-sub" style="margin: 1rem auto 0; max-width: 560px;">
+                Merge, split, extract, convert, and edit PDFs — all powered by pure
+                Python on a fast server. No file size hassle, no ads, just the tools
+                you need in one calm, friendly place.
+            </p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
-    with left:
-        st.markdown(
-            f"""
-            <div style="padding-top: 2.5rem;">
-                <h1>The PDF toolkit<br/>you'll <span style="color:{ACCENT};">love</span>.</h1>
-                <p class="pdfy-sub" style="margin-top:1rem;">
-                    Merge, split, extract, convert, and edit PDFs — all powered by pure
-                    Python on a fast server. No file size hassle, no ads, just the tools
-                    you need in one calm, friendly place.
-                </p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-
-    with right:
-        st.markdown(
-            """
-            <div class="pdfy-drop">
-                <div class="ico">↑</div>
-                <h3>Drop or pick a PDF to get started</h3>
-                <p>Then choose what you want to do with it.</p>
-            </div>
-            """,
-            unsafe_allow_html=True,
-        )
-        uploaded = st.file_uploader(
-            "Upload PDF",
-            type=["pdf"],
-            label_visibility="collapsed",
-            key="home_uploader",
-        )
-        if uploaded is not None:
-            st.session_state["home_pdf_bytes"] = uploaded.getvalue()
-            st.session_state["home_pdf_name"] = uploaded.name
-            st.success(f"Loaded **{uploaded.name}** — pick a tool below.")
-            qa = st.columns(4)
-            with qa[0]:
-                if st.button("🧩 Merge", use_container_width=True):
-                    goto("Merge PDF")
-            with qa[1]:
-                if st.button("✂️ Split", use_container_width=True):
-                    goto("Split PDF")
-            with qa[2]:
-                if st.button("🔄 Convert", use_container_width=True):
-                    goto("PDF to JPG")
-            with qa[3]:
-                if st.button("🖊️ Edit", use_container_width=True, type="primary"):
-                    goto("Edit PDF")
-
-    st.markdown("<div style='height:2.5rem;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:1.5rem;'></div>", unsafe_allow_html=True)
     st.markdown(
         f"""
         <div style="text-align:center; margin-bottom:1.5rem;">
