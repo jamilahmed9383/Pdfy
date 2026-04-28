@@ -1,13 +1,13 @@
-"""PDF Tools — fully Python (Streamlit) web app.
+"""PDFY — Fully-Python PDF toolkit (Streamlit).
 
-All PDF operations are implemented in Python using:
-  pypdf, pdf2image, pdf2docx, python-pptx, PyMuPDF (fitz), and Pillow.
+UI is restyled with a custom CSS layer: a soft sky → cream → blush gradient
+background, a floating top pill navigation, and a hero/drop-card layout.
+All PDF operations live in pdf_ops.py and use only Python libraries.
 """
 
 from __future__ import annotations
 
 import io
-import os
 from pathlib import Path
 
 import streamlit as st
@@ -17,74 +17,287 @@ import pdf_ops as ops
 
 
 st.set_page_config(
-    page_title="PDF Tools",
+    page_title="PDFY — The PDF toolkit you'll love",
     page_icon="📄",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="collapsed",
 )
 
 
-TOOLS = {
-    "Home": "🏠",
-    "Merge PDF": "🧩",
-    "Split PDF": "✂️",
-    "Extract Pages": "📑",
-    "PDF to JPG": "🖼️",
-    "PDF to Word": "📝",
-    "PDF to PowerPoint": "📊",
-    "Edit PDF": "🖊️",
+# ---------------------------------------------------------------------------
+# Theme + Custom CSS
+# ---------------------------------------------------------------------------
+
+ACCENT = "#4338CA"           # indigo-700
+ACCENT_SOFT = "#EEF2FF"      # indigo-50
+INK = "#0F172A"              # slate-900
+MUTED = "#475569"            # slate-600
+BORDER = "#E2E8F0"           # slate-200
+
+CSS = f"""
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+
+/* Hide default Streamlit chrome we don't want */
+[data-testid="stSidebar"], [data-testid="collapsedControl"] {{ display: none !important; }}
+[data-testid="stHeader"] {{ background: transparent; }}
+#MainMenu, footer {{ visibility: hidden; }}
+
+/* Page background — soft sky → cream → blush gradient (unique palette) */
+.stApp {{
+    background: linear-gradient(135deg, #DBEAFE 0%, #FEF3C7 50%, #FBCFE8 100%);
+    background-attachment: fixed;
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    color: {INK};
+}}
+
+.block-container {{
+    max-width: 1180px;
+    padding-top: 1.5rem;
+    padding-bottom: 4rem;
+}}
+
+/* Headings */
+h1, h2, h3, h4 {{
+    color: {INK};
+    font-family: 'Plus Jakarta Sans', sans-serif;
+    letter-spacing: -0.02em;
+}}
+h1 {{ font-weight: 800; font-size: 3rem; line-height: 1.1; }}
+h2 {{ font-weight: 700; }}
+h3 {{ font-weight: 600; }}
+
+/* Floating pill nav (st.pills) */
+[data-testid="stPills"] {{
+    display: flex;
+    justify-content: center;
+    margin-bottom: 2.25rem;
+}}
+[data-testid="stPills"] > div {{
+    background: white;
+    padding: 8px;
+    border-radius: 999px;
+    box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+}}
+[data-testid="stPills"] button {{
+    border-radius: 999px !important;
+    border: none !important;
+    background: transparent !important;
+    color: {INK} !important;
+    font-weight: 600 !important;
+    padding: 0.55rem 1.1rem !important;
+    transition: all 0.15s ease;
+}}
+[data-testid="stPills"] button:hover {{
+    background: {ACCENT_SOFT} !important;
+}}
+[data-testid="stPills"] button[aria-pressed="true"],
+[data-testid="stPills"] button[kind="primary"] {{
+    background: {ACCENT} !important;
+    color: white !important;
+    box-shadow: 0 6px 18px rgba(67, 56, 202, 0.35);
+}}
+
+/* Cards */
+.pdfy-card {{
+    background: white;
+    border-radius: 24px;
+    padding: 1.6rem;
+    border: 1px solid {BORDER};
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
+    height: 100%;
+}}
+.pdfy-card h4 {{
+    margin: 0.6rem 0 0.3rem 0;
+    font-size: 1.1rem;
+}}
+.pdfy-card p {{
+    color: {MUTED};
+    font-size: 0.92rem;
+    margin: 0;
+    line-height: 1.5;
+}}
+
+.pdfy-icon {{
+    width: 44px; height: 44px;
+    border-radius: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    background: {ACCENT_SOFT};
+    color: {ACCENT};
+}}
+
+/* Hero drop card */
+.pdfy-drop {{
+    background: white;
+    border-radius: 28px;
+    padding: 3rem 2rem;
+    border: 1.5px dashed #C7D2FE;
+    text-align: center;
+    box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+    min-height: 280px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+}}
+.pdfy-drop .ico {{
+    width: 64px; height: 64px;
+    border-radius: 999px;
+    background: {ACCENT};
+    color: white;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 28px;
+    margin-bottom: 0.75rem;
+    box-shadow: 0 12px 30px rgba(67, 56, 202, 0.35);
+}}
+.pdfy-drop h3 {{
+    margin: 0.3rem 0 0.2rem 0;
+    color: {INK};
+    font-size: 1.25rem;
+}}
+.pdfy-drop p {{
+    color: {MUTED}; margin: 0; font-size: 0.92rem;
+}}
+
+/* Page wrapper card — used on each tool page so content sits in white */
+.pdfy-panel {{
+    background: white;
+    border-radius: 28px;
+    padding: 2rem 2.25rem;
+    border: 1px solid {BORDER};
+    box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
+    margin-bottom: 1.25rem;
+}}
+
+/* Hero subtitle */
+.pdfy-sub {{
+    color: {MUTED};
+    font-size: 1.02rem;
+    line-height: 1.6;
+    max-width: 460px;
+}}
+
+/* Style file uploader to match */
+[data-testid="stFileUploader"] section {{
+    background: {ACCENT_SOFT};
+    border: 1.5px dashed #C7D2FE;
+    border-radius: 18px;
+    color: {INK};
+}}
+[data-testid="stFileUploader"] section:hover {{
+    background: white;
+    border-color: {ACCENT};
+}}
+[data-testid="stFileUploader"] button {{
+    background: white !important;
+    color: {ACCENT} !important;
+    border: 1px solid {BORDER} !important;
+    border-radius: 999px !important;
+    font-weight: 600 !important;
+}}
+
+/* Buttons */
+.stButton > button, .stDownloadButton > button {{
+    border-radius: 999px;
+    font-weight: 600;
+    border: 1px solid {BORDER};
+    transition: all 0.15s ease;
+}}
+.stButton > button[kind="primary"],
+.stDownloadButton > button[kind="primary"] {{
+    background: {ACCENT};
+    color: white;
+    border-color: {ACCENT};
+    box-shadow: 0 6px 18px rgba(67, 56, 202, 0.30);
+}}
+.stButton > button[kind="primary"]:hover,
+.stDownloadButton > button[kind="primary"]:hover {{
+    background: #3730A3;
+    border-color: #3730A3;
+}}
+
+/* Inputs */
+.stTextInput input, .stSelectbox div[data-baseweb="select"] > div {{
+    border-radius: 12px !important;
+}}
+
+/* Radio horizontal as chips (for tool sub-options) */
+.stRadio > div {{ gap: 0.5rem; }}
+
+/* Footer */
+.pdfy-footer {{
+    text-align: center;
+    color: {MUTED};
+    font-size: 0.85rem;
+    margin-top: 3rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid rgba(15, 23, 42, 0.08);
+}}
+
+/* Container border tweak */
+[data-testid="stContainer"] [data-testid="stVerticalBlockBorderWrapper"] {{
+    border-radius: 20px !important;
+}}
+</style>
+"""
+
+st.markdown(CSS, unsafe_allow_html=True)
+
+
+# ---------------------------------------------------------------------------
+# Top floating pill navigation
+# ---------------------------------------------------------------------------
+
+NAV = ["🏠 Home", "🧩 Merge", "✂️ Split", "📑 Extract", "🖼️ to JPG", "📝 to Word", "📊 to Slides", "🖊️ Edit"]
+NAV_TO_PAGE = {
+    "🏠 Home": "Home",
+    "🧩 Merge": "Merge PDF",
+    "✂️ Split": "Split PDF",
+    "📑 Extract": "Extract Pages",
+    "🖼️ to JPG": "PDF to JPG",
+    "📝 to Word": "PDF to Word",
+    "📊 to Slides": "PDF to PowerPoint",
+    "🖊️ Edit": "Edit PDF",
 }
 
 
-def sidebar_navigation() -> str:
-    st.sidebar.title("PDF Tools")
-    st.sidebar.caption("Every tool you need to work with PDFs — built fully in Python.")
-    choice = st.sidebar.radio(
-        "Choose a tool",
-        list(TOOLS.keys()),
-        format_func=lambda x: f"{TOOLS[x]}  {x}",
+def top_nav() -> str:
+    if "nav_choice" not in st.session_state:
+        st.session_state["nav_choice"] = NAV[0]
+    selection = st.pills(
+        "Navigation",
+        NAV,
+        default=st.session_state["nav_choice"],
+        selection_mode="single",
         label_visibility="collapsed",
+        key="nav_pill",
     )
-    st.sidebar.divider()
-    st.sidebar.markdown(
-        "Built with **Streamlit · pypdf · pdf2image · pdf2docx · python-pptx · PyMuPDF · Pillow**."
-    )
-    return choice
+    if selection is None:
+        selection = st.session_state["nav_choice"]
+    st.session_state["nav_choice"] = selection
+    return NAV_TO_PAGE[selection]
 
 
-# ---------------------------------------------------------------------------
-# Home
-# ---------------------------------------------------------------------------
-
-
-def render_home():
-    st.title("📄 PDF Tools")
-    st.subheader("Every tool you need to work with PDFs in one place")
-    st.write(
-        "Merge, split, extract, convert, and edit PDFs — all powered by pure Python "
-        "libraries. Pick a tool from the sidebar to get started."
-    )
-
-    cols = st.columns(3)
-    cards = [
-        ("🧩 Merge PDF", "Combine several PDFs into one in any order."),
-        ("✂️ Split PDF", "Split a PDF into multiple files by page ranges."),
-        ("📑 Extract Pages", "Pick specific pages and save them as a new PDF."),
-        ("🖼️ PDF to JPG", "Convert each page to a high-quality JPG image."),
-        ("📝 PDF to Word", "Convert PDF to an editable .docx with real text."),
-        ("📊 PDF to PowerPoint", "Turn each page into an editable slide."),
-        ("🖊️ Edit PDF", "Add text, draw, highlight, place images, and reorder pages."),
-    ]
-    for i, (title, desc) in enumerate(cards):
-        with cols[i % 3]:
-            with st.container(border=True):
-                st.markdown(f"**{title}**")
-                st.caption(desc)
+def goto(page_label: str):
+    """Programmatically switch to a page (matches the keys in NAV_TO_PAGE)."""
+    reverse = {v: k for k, v in NAV_TO_PAGE.items()}
+    nav_key = reverse[page_label]
+    st.session_state["nav_choice"] = nav_key
+    st.session_state["nav_pill"] = nav_key
+    st.rerun()
 
 
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
+
+
+def _safe_name(filename: str) -> str:
+    return Path(filename).stem
 
 
 def _show_first_page_preview(pdf_bytes: bytes, label: str = "Preview of first page"):
@@ -96,8 +309,132 @@ def _show_first_page_preview(pdf_bytes: bytes, label: str = "Preview of first pa
         pass
 
 
-def _safe_name(filename: str) -> str:
-    return Path(filename).stem
+def panel_open():
+    st.markdown('<div class="pdfy-panel">', unsafe_allow_html=True)
+
+
+def panel_close():
+    st.markdown('</div>', unsafe_allow_html=True)
+
+
+def page_header(emoji: str, title: str, sub: str):
+    st.markdown(
+        f"""
+        <div style="margin-bottom: 1.25rem;">
+            <div style="display:flex; align-items:center; gap:0.75rem; margin-bottom:0.4rem;">
+                <span class="pdfy-icon">{emoji}</span>
+                <h2 style="margin:0;">{title}</h2>
+            </div>
+            <p style="color:{MUTED}; margin:0; max-width:720px;">{sub}</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Home
+# ---------------------------------------------------------------------------
+
+
+def render_home():
+    left, right = st.columns([1.05, 1], gap="large")
+
+    with left:
+        st.markdown(
+            f"""
+            <div style="padding-top: 2.5rem;">
+                <h1>The PDF toolkit<br/>you'll <span style="color:{ACCENT};">love</span>.</h1>
+                <p class="pdfy-sub" style="margin-top:1rem;">
+                    Merge, split, extract, convert, and edit PDFs — all powered by pure
+                    Python on a fast server. No file size hassle, no ads, just the tools
+                    you need in one calm, friendly place.
+                </p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+
+    with right:
+        st.markdown(
+            """
+            <div class="pdfy-drop">
+                <div class="ico">↑</div>
+                <h3>Drop or pick a PDF to get started</h3>
+                <p>Then choose what you want to do with it.</p>
+            </div>
+            """,
+            unsafe_allow_html=True,
+        )
+        uploaded = st.file_uploader(
+            "Upload PDF",
+            type=["pdf"],
+            label_visibility="collapsed",
+            key="home_uploader",
+        )
+        if uploaded is not None:
+            st.session_state["home_pdf_bytes"] = uploaded.getvalue()
+            st.session_state["home_pdf_name"] = uploaded.name
+            st.success(f"Loaded **{uploaded.name}** — pick a tool below.")
+            qa = st.columns(4)
+            with qa[0]:
+                if st.button("🧩 Merge", use_container_width=True):
+                    goto("Merge PDF")
+            with qa[1]:
+                if st.button("✂️ Split", use_container_width=True):
+                    goto("Split PDF")
+            with qa[2]:
+                if st.button("🔄 Convert", use_container_width=True):
+                    goto("PDF to JPG")
+            with qa[3]:
+                if st.button("🖊️ Edit", use_container_width=True, type="primary"):
+                    goto("Edit PDF")
+
+    st.markdown("<div style='height:2.5rem;'></div>", unsafe_allow_html=True)
+    st.markdown(
+        f"""
+        <div style="text-align:center; margin-bottom:1.5rem;">
+            <h2 style="margin:0;">PDFY supports…</h2>
+            <p style="color:{MUTED}; margin-top:0.4rem;">A handful of focused tools, grouped by what you want to do.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    cards = [
+        ("🧩", "Combine & Split", "Merge PDFs, split a doc by page ranges, or extract a few pages.",
+         ["Merge PDF", "Split PDF", "Extract Pages"]),
+        ("🔄", "Convert", "Turn PDFs into JPG images, editable Word documents, or PowerPoint slides.",
+         ["PDF to JPG", "PDF to Word", "PDF to PowerPoint"]),
+        ("🖊️", "Edit", "Add text, draw, highlight, place images, and rotate, delete or reorder pages.",
+         ["Edit PDF"]),
+    ]
+    cols = st.columns(3, gap="medium")
+    for col, (emoji, title, desc, links) in zip(cols, cards):
+        with col:
+            with st.container(border=False):
+                st.markdown(
+                    f"""
+                    <div class="pdfy-card">
+                        <span class="pdfy-icon">{emoji}</span>
+                        <h4>{title}</h4>
+                        <p>{desc}</p>
+                        <div style="margin-top:0.75rem;">
+                            {' '.join(f'<span style="display:inline-block; background:{ACCENT_SOFT}; color:{ACCENT}; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; margin:2px 4px 2px 0;">{l}</span>' for l in links)}
+                        </div>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+    st.markdown(
+        f"""
+        <div class="pdfy-footer">
+            © 2026 PDFY · Built fully in Python with Streamlit, pypdf, pdf2image, pdf2docx, python-pptx, PyMuPDF, and Pillow.
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -106,8 +443,8 @@ def _safe_name(filename: str) -> str:
 
 
 def render_merge():
-    st.header("🧩 Merge PDF")
-    st.write("Combine multiple PDF files into a single document.")
+    page_header("🧩", "Merge PDF", "Combine multiple PDFs into a single document, in any order.")
+    panel_open()
 
     uploaded = st.file_uploader(
         "Select PDF files",
@@ -118,10 +455,9 @@ def render_merge():
 
     if not uploaded:
         st.info("Upload two or more PDFs to merge them.")
+        panel_close()
         return
 
-    # De-duplicate by (name, size). Streamlit returns each file once per upload —
-    # so the "double-add" bug from the original prompt is naturally avoided.
     seen: set[tuple[str, int]] = set()
     files: list = []
     for f in uploaded:
@@ -133,7 +469,6 @@ def render_merge():
 
     st.caption(f"{len(files)} file(s) selected.")
 
-    # Allow reordering via a numeric position selector for each file.
     order_state_key = "merge_order"
     if order_state_key not in st.session_state or set(st.session_state[order_state_key]) != set(
         f.name for f in files
@@ -168,6 +503,7 @@ def render_merge():
 
     if len(files) < 2:
         st.warning("Add at least two PDFs to merge.")
+        panel_close()
         return
 
     if st.button("Merge PDFs", type="primary"):
@@ -188,6 +524,7 @@ def render_merge():
             except Exception as e:
                 status.update(label="Failed", state="error")
                 st.error(f"Could not merge: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -196,11 +533,12 @@ def render_merge():
 
 
 def render_split():
-    st.header("✂️ Split PDF")
-    st.write("Split a PDF into multiple files using page ranges (e.g. ``1-3, 4-5, 6-8``).")
+    page_header("✂️", "Split PDF", "Split a PDF into multiple files using page ranges (e.g. `1-3, 4-5, 6-8`).")
+    panel_open()
 
     file = st.file_uploader("Select a PDF file", type=["pdf"], key="split_uploader")
     if not file:
+        panel_close()
         return
 
     try:
@@ -210,6 +548,7 @@ def render_split():
         total = len(reader.pages)
     except Exception as e:
         st.error(f"Could not read PDF: {e}")
+        panel_close()
         return
 
     st.caption(f"This PDF has {total} page(s).")
@@ -241,6 +580,7 @@ def render_split():
             except Exception as e:
                 status.update(label="Failed", state="error")
                 st.error(f"Could not split: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -249,11 +589,12 @@ def render_split():
 
 
 def render_extract():
-    st.header("📑 Extract Pages")
-    st.write("Pick specific page numbers (e.g. ``1, 3, 5-7``) and download them as a single new PDF.")
+    page_header("📑", "Extract Pages", "Pick specific page numbers (e.g. `1, 3, 5-7`) and download them as a single new PDF.")
+    panel_open()
 
     file = st.file_uploader("Select a PDF file", type=["pdf"], key="extract_uploader")
     if not file:
+        panel_close()
         return
 
     from pypdf import PdfReader
@@ -263,6 +604,7 @@ def render_extract():
         total = len(reader.pages)
     except Exception as e:
         st.error(f"Could not read PDF: {e}")
+        panel_close()
         return
 
     st.caption(f"This PDF has {total} page(s).")
@@ -285,6 +627,7 @@ def render_extract():
             except Exception as e:
                 status.update(label="Failed", state="error")
                 st.error(f"Could not extract: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -293,11 +636,12 @@ def render_extract():
 
 
 def render_pdf_to_jpg():
-    st.header("🖼️ PDF to JPG")
-    st.write("Convert every page of your PDF to a high-quality JPG.")
+    page_header("🖼️", "PDF to JPG", "Convert every page of your PDF into a high-quality JPG image.")
+    panel_open()
 
     file = st.file_uploader("Select a PDF file", type=["pdf"], key="jpg_uploader")
     if not file:
+        panel_close()
         return
 
     dpi = st.slider("Image quality (DPI)", min_value=72, max_value=300, value=200, step=10)
@@ -321,6 +665,7 @@ def render_pdf_to_jpg():
             except Exception as e:
                 status.update(label="Failed", state="error")
                 st.error(f"Could not convert: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -329,15 +674,16 @@ def render_pdf_to_jpg():
 
 
 def render_pdf_to_word():
-    st.header("📝 PDF to Word")
-    st.write(
-        "Convert your PDF to a fully editable Word (.docx) file. Text, fonts, "
-        "and layout are preserved as much as possible — pages are not flattened "
-        "into images."
+    page_header(
+        "📝",
+        "PDF to Word",
+        "Convert your PDF to a fully editable Word (.docx) file — text, fonts, and layout are preserved.",
     )
+    panel_open()
 
     file = st.file_uploader("Select a PDF file", type=["pdf"], key="word_uploader")
     if not file:
+        panel_close()
         return
 
     if st.button("Convert to Word", type="primary"):
@@ -356,6 +702,7 @@ def render_pdf_to_word():
             except Exception as e:
                 status.update(label="Failed", state="error")
                 st.error(f"Could not convert: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -364,15 +711,16 @@ def render_pdf_to_word():
 
 
 def render_pdf_to_pptx():
-    st.header("📊 PDF to PowerPoint")
-    st.write(
-        "Convert your PDF to PowerPoint (.pptx). Each page becomes its own slide "
-        "with the original page rendered as a background plus the extracted text "
-        "added as editable text boxes."
+    page_header(
+        "📊",
+        "PDF to PowerPoint",
+        "Convert your PDF to PowerPoint (.pptx). Each page becomes a slide with editable text boxes.",
     )
+    panel_open()
 
     file = st.file_uploader("Select a PDF file", type=["pdf"], key="pptx_uploader")
     if not file:
+        panel_close()
         return
 
     dpi = st.slider("Slide background quality (DPI)", min_value=100, max_value=250, value=150, step=10)
@@ -393,6 +741,7 @@ def render_pdf_to_pptx():
             except Exception as e:
                 status.update(label="Failed", state="error")
                 st.error(f"Could not convert: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -401,7 +750,6 @@ def render_pdf_to_pptx():
 
 
 def _ensure_edit_state(pdf_bytes: bytes):
-    """Initialise edit-mode state when a PDF is loaded."""
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(pdf_bytes))
@@ -416,15 +764,17 @@ def _ensure_edit_state(pdf_bytes: bytes):
 
 
 def render_edit():
-    st.header("🖊️ Edit PDF")
-    st.write(
-        "Add text, draw, highlight, place images, rotate, delete, and reorder pages — "
-        "then save your changes as a new PDF."
+    page_header(
+        "🖊️",
+        "Edit PDF",
+        "Add text, draw, highlight, place images, rotate, delete, and reorder pages — then save your changes as a new PDF.",
     )
+    panel_open()
 
     file = st.file_uploader("Select a PDF file", type=["pdf"], key="edit_uploader")
     if file is None:
         st.session_state.pop("edit_pdf_bytes", None)
+        panel_close()
         return
 
     incoming = file.getvalue()
@@ -435,15 +785,13 @@ def render_edit():
         _ensure_edit_state(incoming)
 
     pdf_bytes: bytes = st.session_state["edit_pdf_bytes"]
-    total: int = st.session_state["edit_total"]
     order: list[int] = st.session_state["edit_order"]
     deleted: set[int] = st.session_state["edit_deleted"]
     rotations: dict[int, int] = st.session_state["edit_rotations"]
     annotations: dict[int, list[dict]] = st.session_state["edit_annotations"]
 
-    left, right = st.columns([1, 3])
+    left, right = st.columns([1, 3], gap="medium")
 
-    # ---------------- Pages sidebar ----------------
     with left:
         st.subheader("Pages")
         for new_pos, orig_idx in enumerate(list(order)):
@@ -485,16 +833,14 @@ def render_edit():
                     st.session_state["edit_current"] = orig_idx
                     st.rerun()
 
-    # ---------------- Editing canvas ----------------
     with right:
         current = st.session_state.get("edit_current", order[0] if order else 0)
         if current in deleted:
             st.warning("This page is marked for deletion. Restore it to edit.")
         else:
             st.subheader(f"Annotate page (original page #{current + 1})")
-            page_w_pt, page_h_pt = ops.get_page_size(pdf_bytes, current)
+            page_w_pt, _ = ops.get_page_size(pdf_bytes, current)
             preview_dpi = 130
-            scale = preview_dpi / 72.0
             bg = ops.render_page_preview(pdf_bytes, current, dpi=preview_dpi)
 
             tool = st.selectbox(
@@ -502,7 +848,7 @@ def render_edit():
                 ["Freedraw", "Text", "Rectangle (highlight)", "Line", "Image overlay"],
                 key="edit_tool",
             )
-            color = st.color_picker("Color", value="#ef4444", key="edit_color")
+            color = st.color_picker("Color", value="#4338CA", key="edit_color")
             stroke_width = st.slider("Stroke width", 1, 12, 3, key="edit_stroke")
 
             text_value = ""
@@ -524,7 +870,7 @@ def render_edit():
             try:
                 from streamlit_drawable_canvas import st_canvas
                 drawable_ok = True
-            except Exception as e:
+            except Exception:
                 drawable_ok = False
                 st_canvas = None  # type: ignore
                 st.warning(
@@ -533,7 +879,6 @@ def render_edit():
                 )
 
             if drawable_ok:
-                # Map streamlit-drawable-canvas drawing modes
                 drawing_mode_map = {
                     "Freedraw": "freedraw",
                     "Text": "point",
@@ -545,7 +890,6 @@ def render_edit():
 
                 canvas_w = bg.width
                 canvas_h = bg.height
-                # Limit canvas display size for usability
                 max_w = 900
                 if canvas_w > max_w:
                     ratio = max_w / canvas_w
@@ -564,8 +908,6 @@ def render_edit():
                     key=f"canvas_{current}_{tool}",
                 )
 
-                # Convert canvas result -> PDF-coord annotations
-                # Canvas pixel scale factor between displayed canvas and PDF points
                 px_to_pt = page_w_pt / canvas_w
 
                 if st.button("Apply drawing to page", type="primary"):
@@ -574,12 +916,10 @@ def render_edit():
                         for obj in canvas_result.json_data.get("objects", []):
                             otype = obj.get("type")
                             if otype == "path":
-                                # freedraw — list of ['M'/'L'/'Q', x, y, ...]
                                 path = obj.get("path", [])
                                 pts = []
                                 for seg in path:
                                     if len(seg) >= 3:
-                                        # last two numbers are x,y (works for M, L, and Q's endpoint)
                                         x = seg[-2] * px_to_pt
                                         y = seg[-1] * px_to_pt
                                         pts.append([x, y])
@@ -609,7 +949,7 @@ def render_edit():
                                     }
                                 )
                             elif otype == "line":
-                                x1 = obj.get("x1", 0) * px_to_pt + obj.get("left", 0) * 0
+                                x1 = obj.get("x1", 0) * px_to_pt
                                 y1 = obj.get("y1", 0) * px_to_pt
                                 x2 = obj.get("x2", 0) * px_to_pt
                                 y2 = obj.get("y2", 0) * px_to_pt
@@ -625,7 +965,6 @@ def render_edit():
                                     }
                                 )
                             elif otype == "circle" and tool == "Text" and text_value:
-                                # "point" mode produces a small circle marker — use as an anchor
                                 x = obj.get("left", 0) * px_to_pt
                                 y = obj.get("top", 0) * px_to_pt
                                 new_annos.append(
@@ -641,7 +980,6 @@ def render_edit():
                             elif otype == "circle" and tool == "Image overlay" and uploaded_image_bytes:
                                 x = obj.get("left", 0) * px_to_pt
                                 y = obj.get("top", 0) * px_to_pt
-                                # Place a 200x200pt image centered on the click
                                 size = 150
                                 new_annos.append(
                                     {
@@ -691,6 +1029,7 @@ def render_edit():
                 except Exception as e:
                     status.update(label="Failed", state="error")
                     st.error(f"Could not save: {e}")
+    panel_close()
 
 
 # ---------------------------------------------------------------------------
@@ -699,22 +1038,22 @@ def render_edit():
 
 
 def main():
-    choice = sidebar_navigation()
-    if choice == "Home":
+    page = top_nav()
+    if page == "Home":
         render_home()
-    elif choice == "Merge PDF":
+    elif page == "Merge PDF":
         render_merge()
-    elif choice == "Split PDF":
+    elif page == "Split PDF":
         render_split()
-    elif choice == "Extract Pages":
+    elif page == "Extract Pages":
         render_extract()
-    elif choice == "PDF to JPG":
+    elif page == "PDF to JPG":
         render_pdf_to_jpg()
-    elif choice == "PDF to Word":
+    elif page == "PDF to Word":
         render_pdf_to_word()
-    elif choice == "PDF to PowerPoint":
+    elif page == "PDF to PowerPoint":
         render_pdf_to_pptx()
-    elif choice == "Edit PDF":
+    elif page == "Edit PDF":
         render_edit()
 
 
