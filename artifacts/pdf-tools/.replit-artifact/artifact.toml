@@ -2,30 +2,22 @@ kind = "web"
 previewPath = "/"
 title = "PDF Tools"
 version = "1.0.0"
-id = "artifacts/pdf-tools"
-router = "path"
-
-[[integratedSkills]]
-name = "react-vite"
-version = "1.0.0"
 
 [[services]]
-name = "web"
-paths = [ "/" ]
-localPort = 21070
-
-[services.development]
-run = "pnpm --filter @workspace/pdf-tools run dev"
-
-[services.production]
-build = [ "pnpm", "--filter", "@workspace/pdf-tools", "run", "build" ]
-publicDir = "artifacts/pdf-tools/dist/public"
-serve = "static"
-
-[[services.production.rewrites]]
-from = "/*"
-to = "/index.html"
+localPort = 5000
+name = "Streamlit"
+paths = ["/"]
 
 [services.env]
-PORT = "21070"
-BASE_PATH = "/"
+PORT = "5000"
+
+[services.development]
+run = "streamlit run app.py --server.port 5000 --server.address 0.0.0.0 --server.headless true"
+
+[services.production]
+
+[services.production.run]
+args = ["streamlit", "run", "app.py", "--server.port", "5000", "--server.address", "0.0.0.0", "--server.headless", "true"]
+
+[services.production.run.env]
+PORT = "5000"

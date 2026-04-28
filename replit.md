@@ -26,6 +26,6 @@ pnpm workspace monorepo using TypeScript. Each package manages its own dependenc
 
 ## Artifacts
 
-- **pdf-tools** (`artifacts/pdf-tools`) — Client-side PDF toolkit web app inspired by iLovePDF. All processing runs in the browser. Tools: Merge, Split, Extract pages, PDF→JPG, PDF→Word (DOCX, real text), PDF→PowerPoint (PPTX), and an in-browser PDF Editor (text, freehand drawing, highlight rectangles, lines, image overlay, rotate/delete/reorder pages). Uses pdf-lib, pdfjs-dist, jszip, file-saver, pptxgenjs, docx, react-dropzone, @dnd-kit, sonner.
+- **pdf-tools** (`artifacts/pdf-tools`) — Fully-Python PDF toolkit web app inspired by iLovePDF, built with Streamlit. All processing happens server-side in Python. Tools: Merge, Split, Extract pages, PDF→JPG, PDF→Word (real editable .docx), PDF→PowerPoint (page image + editable text-box overlays), and Edit PDF (freedraw, text, highlight rectangles, lines, image overlay, rotate/delete/reorder pages). Python libraries: `streamlit`, `pypdf`, `pdf2image` (poppler), `pdf2docx`, `python-pptx`, `PyMuPDF` (fitz), `Pillow`, `streamlit-drawable-canvas`. Entry point: `artifacts/pdf-tools/app.py`; ops live in `artifacts/pdf-tools/pdf_ops.py`. Workflow: `streamlit run app.py --server.port 5000 --server.address 0.0.0.0 --server.headless true`. System deps: `poppler` (Nix).
 
 See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details.
