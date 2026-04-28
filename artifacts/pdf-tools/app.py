@@ -369,9 +369,14 @@ NAV_TO_PAGE = {
 }
 
 
+PAGE_TO_NAV = {v: k for k, v in NAV_TO_PAGE.items()}
+
+
 def top_bar() -> str:
-    if "nav_choice" not in st.session_state:
-        st.session_state["nav_choice"] = NAV[0]
+    if "current_page" not in st.session_state:
+        st.session_state["current_page"] = "Home"
+    if "nav_token" not in st.session_state:
+        st.session_state["nav_token"] = 0
 
     # Top-right theme toggle
     spacer, toggle_col = st.columns([10, 1])
@@ -383,26 +388,30 @@ def top_bar() -> str:
             st.rerun()
         st.markdown("</div>", unsafe_allow_html=True)
 
-    # Centered pill nav
+    # The pill widget's key is versioned with `nav_token` so a programmatic
+    # navigation (Open button on a tool card) can change the selected pill
+    # without violating Streamlit's "can't mutate widget key after render" rule.
+    pill_key = f"nav_pill_{st.session_state['nav_token']}"
+    default_pill = PAGE_TO_NAV[st.session_state["current_page"]]
+
     selection = st.pills(
         "Navigation",
         NAV,
-        default=st.session_state["nav_choice"],
+        default=default_pill,
         selection_mode="single",
         label_visibility="collapsed",
-        key="nav_pill",
+        key=pill_key,
     )
     if selection is None:
-        selection = st.session_state["nav_choice"]
-    st.session_state["nav_choice"] = selection
-    return NAV_TO_PAGE[selection]
+        selection = default_pill
+    st.session_state["current_page"] = NAV_TO_PAGE[selection]
+    return st.session_state["current_page"]
 
 
 def goto(page_label: str):
-    reverse = {v: k for k, v in NAV_TO_PAGE.items()}
-    nav_key = reverse[page_label]
-    st.session_state["nav_choice"] = nav_key
-    st.session_state["nav_pill"] = nav_key
+    st.session_state["current_page"] = page_label
+    # Bump the token so the pill widget is re-instantiated with the new default.
+    st.session_state["nav_token"] = st.session_state.get("nav_token", 0) + 1
     st.rerun()
 
 
