@@ -1,8 +1,12 @@
 """PDFY — Fully-Python PDF toolkit (Streamlit).
 
-UI is restyled with a custom CSS layer: a soft sky → cream → blush gradient
-background, a floating top pill navigation, and a hero/drop-card layout.
-All PDF operations live in pdf_ops.py and use only Python libraries.
+UI features:
+- Floating top pill navigation
+- Light / dark mode toggle (top-right)
+- Soft animated gradient background (sky → cream → blush in light;
+  navy → indigo → plum in dark)
+- 4-column tool card grid on the home page (clickable cards)
+- Smooth CSS transitions on cards, buttons, inputs, and theme switches
 """
 
 from __future__ import annotations
@@ -25,14 +29,38 @@ st.set_page_config(
 
 
 # ---------------------------------------------------------------------------
-# Theme + Custom CSS
+# Theme tokens (recomputed each rerun based on dark_mode)
 # ---------------------------------------------------------------------------
 
-ACCENT = "#4338CA"           # indigo-700
-ACCENT_SOFT = "#EEF2FF"      # indigo-50
-INK = "#0F172A"              # slate-900
-MUTED = "#475569"            # slate-600
-BORDER = "#E2E8F0"           # slate-200
+if "dark_mode" not in st.session_state:
+    st.session_state["dark_mode"] = False
+
+DARK = st.session_state["dark_mode"]
+
+ACCENT = "#6366F1" if DARK else "#4338CA"          # indigo
+ACCENT_HOVER = "#818CF8" if DARK else "#3730A3"
+ACCENT_SOFT = "rgba(99, 102, 241, 0.18)" if DARK else "#EEF2FF"
+INK = "#E2E8F0" if DARK else "#0F172A"
+MUTED = "#94A3B8" if DARK else "#475569"
+CARD_BG = "#1E293B" if DARK else "#FFFFFF"
+CARD_BG_HOVER = "#273449" if DARK else "#FBFBFE"
+PANEL_BG = "#1E293B" if DARK else "#FFFFFF"
+BORDER = "#334155" if DARK else "#E2E8F0"
+SOFT_BG = "#0F172A" if DARK else "#F8FAFC"
+
+if DARK:
+    BG_GRADIENT = (
+        "linear-gradient(135deg, #0B1023 0%, #1E1B4B 45%, #3B0764 100%)"
+    )
+else:
+    BG_GRADIENT = (
+        "linear-gradient(135deg, #DBEAFE 0%, #FEF3C7 50%, #FBCFE8 100%)"
+    )
+
+
+# ---------------------------------------------------------------------------
+# CSS
+# ---------------------------------------------------------------------------
 
 CSS = f"""
 <style>
@@ -43,23 +71,30 @@ CSS = f"""
 [data-testid="stHeader"] {{ background: transparent; }}
 #MainMenu, footer {{ visibility: hidden; }}
 
-/* Page background — soft sky → cream → blush gradient (unique palette) */
+html, body, [data-testid="stAppViewContainer"] {{
+    transition: background 0.5s ease, color 0.4s ease;
+}}
+
 .stApp {{
-    background: linear-gradient(135deg, #DBEAFE 0%, #FEF3C7 50%, #FBCFE8 100%);
+    background: {BG_GRADIENT};
     background-attachment: fixed;
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
     color: {INK};
+    transition: background 0.5s ease, color 0.4s ease;
 }}
 
 .block-container {{
     max-width: 1180px;
-    padding-top: 1.5rem;
+    padding-top: 1rem;
     padding-bottom: 4rem;
 }}
 
 /* Headings */
-h1, h2, h3, h4 {{
+h1, h2, h3, h4, p, span, label, div {{
     color: {INK};
+    transition: color 0.4s ease;
+}}
+h1, h2, h3, h4 {{
     font-family: 'Plus Jakarta Sans', sans-serif;
     letter-spacing: -0.02em;
 }}
@@ -67,18 +102,21 @@ h1 {{ font-weight: 800; font-size: 3rem; line-height: 1.1; }}
 h2 {{ font-weight: 700; }}
 h3 {{ font-weight: 600; }}
 
+.pdfy-sub {{ color: {MUTED}; font-size: 1.02rem; line-height: 1.6; }}
+
 /* Floating pill nav (st.pills) */
 [data-testid="stPills"] {{
     display: flex;
     justify-content: center;
-    margin-bottom: 2.25rem;
+    margin-bottom: 1.75rem;
 }}
 [data-testid="stPills"] > div {{
-    background: white;
+    background: {CARD_BG};
     padding: 8px;
     border-radius: 999px;
-    box-shadow: 0 12px 40px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
-    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 12px 40px rgba(15, 23, 42, 0.10), 0 2px 8px rgba(15, 23, 42, 0.04);
+    border: 1px solid {BORDER};
+    transition: all 0.3s ease;
 }}
 [data-testid="stPills"] button {{
     border-radius: 999px !important;
@@ -87,36 +125,41 @@ h3 {{ font-weight: 600; }}
     color: {INK} !important;
     font-weight: 600 !important;
     padding: 0.55rem 1.1rem !important;
-    transition: all 0.15s ease;
+    transition: all 0.2s ease;
 }}
 [data-testid="stPills"] button:hover {{
     background: {ACCENT_SOFT} !important;
-}}
-[data-testid="stPills"] button[aria-pressed="true"],
-[data-testid="stPills"] button[kind="primary"] {{
-    background: {ACCENT} !important;
-    color: white !important;
-    box-shadow: 0 6px 18px rgba(67, 56, 202, 0.35);
+    transform: translateY(-1px);
 }}
 
-/* Cards */
-.pdfy-card {{
-    background: white;
-    border-radius: 24px;
-    padding: 1.6rem;
+/* Theme toggle button (top right) */
+.theme-toggle button {{
+    border-radius: 999px !important;
+    width: 44px !important;
+    height: 44px !important;
+    padding: 0 !important;
+    background: {CARD_BG} !important;
+    color: {INK} !important;
+    border: 1px solid {BORDER} !important;
+    box-shadow: 0 6px 20px rgba(15, 23, 42, 0.08);
+    font-size: 1.15rem !important;
+    transition: all 0.25s ease;
+}}
+.theme-toggle button:hover {{
+    transform: rotate(20deg) scale(1.08);
+    box-shadow: 0 10px 25px rgba(15, 23, 42, 0.14);
+    border-color: {ACCENT} !important;
+}}
+
+/* Page wrapper card — used on each tool page so content sits in a panel */
+.pdfy-panel {{
+    background: {PANEL_BG};
+    border-radius: 28px;
+    padding: 2rem 2.25rem;
     border: 1px solid {BORDER};
-    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.05);
-    height: 100%;
-}}
-.pdfy-card h4 {{
-    margin: 0.6rem 0 0.3rem 0;
-    font-size: 1.1rem;
-}}
-.pdfy-card p {{
-    color: {MUTED};
-    font-size: 0.92rem;
-    margin: 0;
-    line-height: 1.5;
+    box-shadow: 0 14px 40px rgba(15, 23, 42, 0.08);
+    margin-bottom: 1.25rem;
+    transition: background 0.4s ease, border-color 0.4s ease;
 }}
 
 .pdfy-icon {{
@@ -128,76 +171,105 @@ h3 {{ font-weight: 600; }}
     font-size: 22px;
     background: {ACCENT_SOFT};
     color: {ACCENT};
+    transition: all 0.3s ease;
 }}
 
-/* Hero drop card */
-.pdfy-drop {{
-    background: white;
-    border-radius: 28px;
-    padding: 3rem 2rem;
-    border: 1.5px dashed #C7D2FE;
+/* ---------------- Tool cards (home grid) ---------------- */
+.tool-card {{
     text-align: center;
-    box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
-    min-height: 280px;
-    display: flex;
-    flex-direction: column;
-    justify-content: center;
-    align-items: center;
+    padding: 1.4rem 0.6rem 0.4rem;
+    position: relative;
 }}
-.pdfy-drop .ico {{
-    width: 64px; height: 64px;
-    border-radius: 999px;
-    background: {ACCENT};
-    color: white;
-    display: inline-flex; align-items: center; justify-content: center;
-    font-size: 28px;
-    margin-bottom: 0.75rem;
-    box-shadow: 0 12px 30px rgba(67, 56, 202, 0.35);
+.tool-icon {{
+    font-size: 2.6rem;
+    font-weight: 800;
+    line-height: 1;
+    margin-bottom: 0.85rem;
+    display: inline-block;
+    transition: transform 0.3s ease;
 }}
-.pdfy-drop h3 {{
-    margin: 0.3rem 0 0.2rem 0;
+.tool-title {{
+    font-size: 1.05rem;
+    font-weight: 700;
     color: {INK};
-    font-size: 1.25rem;
+    margin-bottom: 0.35rem;
 }}
-.pdfy-drop p {{
-    color: {MUTED}; margin: 0; font-size: 0.92rem;
-}}
-
-/* Page wrapper card — used on each tool page so content sits in white */
-.pdfy-panel {{
-    background: white;
-    border-radius: 28px;
-    padding: 2rem 2.25rem;
-    border: 1px solid {BORDER};
-    box-shadow: 0 14px 40px rgba(15, 23, 42, 0.06);
-    margin-bottom: 1.25rem;
-}}
-
-/* Hero subtitle */
-.pdfy-sub {{
+.tool-desc {{
+    font-size: 0.85rem;
     color: {MUTED};
-    font-size: 1.02rem;
-    line-height: 1.6;
-    max-width: 460px;
+    line-height: 1.45;
+    min-height: 2.4em;
+    padding: 0 0.4rem;
+}}
+.tool-new {{
+    position: absolute;
+    top: -8px; right: -4px;
+    background: linear-gradient(135deg, #F43F5E, #DB2777);
+    color: white;
+    font-size: 0.65rem;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    box-shadow: 0 6px 14px rgba(244, 63, 94, 0.35);
+    letter-spacing: 0.04em;
 }}
 
-/* Style file uploader to match */
+/* Style st.container(border=True) so it acts as a hover-able tool card */
+[data-testid="stVerticalBlockBorderWrapper"] {{
+    border-radius: 22px !important;
+    border: 1px solid {BORDER} !important;
+    background: {CARD_BG};
+    box-shadow: 0 6px 18px rgba(15, 23, 42, 0.05);
+    transition: all 0.28s cubic-bezier(.2,.8,.2,1);
+    overflow: hidden;
+}}
+[data-testid="stVerticalBlockBorderWrapper"]:hover {{
+    transform: translateY(-4px);
+    box-shadow: 0 18px 40px rgba(67, 56, 202, 0.18), 0 4px 14px rgba(15, 23, 42, 0.06);
+    border-color: {ACCENT} !important;
+    background: {CARD_BG_HOVER};
+}}
+[data-testid="stVerticalBlockBorderWrapper"]:hover .tool-icon {{
+    transform: scale(1.12) translateY(-2px);
+}}
+
+/* The Open button inside each card */
+.tool-open .stButton > button {{
+    border-radius: 0 0 22px 22px !important;
+    border: none !important;
+    border-top: 1px solid {BORDER} !important;
+    background: transparent !important;
+    color: {ACCENT} !important;
+    font-weight: 700 !important;
+    padding: 0.6rem 0 !important;
+    transition: all 0.25s ease;
+}}
+.tool-open .stButton > button:hover {{
+    background: {ACCENT_SOFT} !important;
+    color: {ACCENT} !important;
+}}
+
+/* File uploader to match palette */
 [data-testid="stFileUploader"] section {{
     background: {ACCENT_SOFT};
-    border: 1.5px dashed #C7D2FE;
+    border: 1.5px dashed {ACCENT};
     border-radius: 18px;
     color: {INK};
+    transition: all 0.3s ease;
 }}
 [data-testid="stFileUploader"] section:hover {{
-    background: white;
-    border-color: {ACCENT};
+    background: {CARD_BG};
+    border-color: {ACCENT_HOVER};
+    transform: translateY(-1px);
 }}
+[data-testid="stFileUploader"] section * {{ color: {INK} !important; }}
 [data-testid="stFileUploader"] button {{
-    background: white !important;
+    background: {CARD_BG} !important;
     color: {ACCENT} !important;
     border: 1px solid {BORDER} !important;
     border-radius: 999px !important;
     font-weight: 600 !important;
+    transition: all 0.25s ease;
 }}
 
 /* Buttons */
@@ -205,7 +277,13 @@ h3 {{ font-weight: 600; }}
     border-radius: 999px;
     font-weight: 600;
     border: 1px solid {BORDER};
-    transition: all 0.15s ease;
+    background: {CARD_BG};
+    color: {INK};
+    transition: all 0.22s ease;
+}}
+.stButton > button:hover, .stDownloadButton > button:hover {{
+    transform: translateY(-1px);
+    border-color: {ACCENT};
 }}
 .stButton > button[kind="primary"],
 .stDownloadButton > button[kind="primary"] {{
@@ -216,16 +294,29 @@ h3 {{ font-weight: 600; }}
 }}
 .stButton > button[kind="primary"]:hover,
 .stDownloadButton > button[kind="primary"]:hover {{
-    background: #3730A3;
-    border-color: #3730A3;
+    background: {ACCENT_HOVER};
+    border-color: {ACCENT_HOVER};
+    transform: translateY(-2px);
+    box-shadow: 0 10px 25px rgba(67, 56, 202, 0.4);
 }}
 
 /* Inputs */
-.stTextInput input, .stSelectbox div[data-baseweb="select"] > div {{
+.stTextInput input, .stTextArea textarea {{
     border-radius: 12px !important;
+    background: {CARD_BG} !important;
+    color: {INK} !important;
+    border: 1px solid {BORDER} !important;
+    transition: all 0.25s ease;
+}}
+.stTextInput input:focus, .stTextArea textarea:focus {{
+    border-color: {ACCENT} !important;
+    box-shadow: 0 0 0 3px {ACCENT_SOFT} !important;
+}}
+.stSelectbox div[data-baseweb="select"] > div {{
+    border-radius: 12px !important;
+    background: {CARD_BG} !important;
 }}
 
-/* Radio horizontal as chips (for tool sub-options) */
 .stRadio > div {{ gap: 0.5rem; }}
 
 /* Footer */
@@ -235,12 +326,25 @@ h3 {{ font-weight: 600; }}
     font-size: 0.85rem;
     margin-top: 3rem;
     padding-top: 1.5rem;
-    border-top: 1px solid rgba(15, 23, 42, 0.08);
+    border-top: 1px solid {BORDER};
+    transition: color 0.4s ease, border-color 0.4s ease;
 }}
 
-/* Container border tweak */
-[data-testid="stContainer"] [data-testid="stVerticalBlockBorderWrapper"] {{
-    border-radius: 20px !important;
+/* Status & alert tweaks */
+[data-testid="stAlert"] {{
+    border-radius: 16px !important;
+    border: 1px solid {BORDER} !important;
+    background: {CARD_BG} !important;
+    transition: all 0.3s ease;
+}}
+
+/* Smooth fade-in for blocks */
+@keyframes pdfyFadeIn {{
+    from {{ opacity: 0; transform: translateY(6px); }}
+    to {{ opacity: 1; transform: translateY(0); }}
+}}
+.block-container > div {{
+    animation: pdfyFadeIn 0.4s ease both;
 }}
 </style>
 """
@@ -249,7 +353,7 @@ st.markdown(CSS, unsafe_allow_html=True)
 
 
 # ---------------------------------------------------------------------------
-# Top floating pill navigation
+# Top bar — theme toggle + pill navigation
 # ---------------------------------------------------------------------------
 
 NAV = ["🏠 Home", "🧩 Merge", "✂️ Split", "📑 Extract", "🖼️ to JPG", "📝 to Word", "📊 to Slides", "🖊️ Edit"]
@@ -265,9 +369,21 @@ NAV_TO_PAGE = {
 }
 
 
-def top_nav() -> str:
+def top_bar() -> str:
     if "nav_choice" not in st.session_state:
         st.session_state["nav_choice"] = NAV[0]
+
+    # Top-right theme toggle
+    spacer, toggle_col = st.columns([10, 1])
+    with toggle_col:
+        st.markdown('<div class="theme-toggle">', unsafe_allow_html=True)
+        icon = "☀️" if st.session_state["dark_mode"] else "🌙"
+        if st.button(icon, key="theme_toggle_btn", help="Toggle light / dark mode"):
+            st.session_state["dark_mode"] = not st.session_state["dark_mode"]
+            st.rerun()
+        st.markdown("</div>", unsafe_allow_html=True)
+
+    # Centered pill nav
     selection = st.pills(
         "Navigation",
         NAV,
@@ -283,7 +399,6 @@ def top_nav() -> str:
 
 
 def goto(page_label: str):
-    """Programmatically switch to a page (matches the keys in NAV_TO_PAGE)."""
     reverse = {v: k for k, v in NAV_TO_PAGE.items()}
     nav_key = reverse[page_label]
     st.session_state["nav_choice"] = nav_key
@@ -325,7 +440,7 @@ def page_header(emoji: str, title: str, sub: str):
                 <span class="pdfy-icon">{emoji}</span>
                 <h2 style="margin:0;">{title}</h2>
             </div>
-            <p style="color:{MUTED}; margin:0; max-width:720px;">{sub}</p>
+            <p class="pdfy-sub" style="margin:0; max-width:720px;">{sub}</p>
         </div>
         """,
         unsafe_allow_html=True,
@@ -333,16 +448,45 @@ def page_header(emoji: str, title: str, sub: str):
 
 
 # ---------------------------------------------------------------------------
-# Home
+# Home — hero + 4-column tool grid
 # ---------------------------------------------------------------------------
+
+
+TOOL_CARDS = [
+    {"key": "Merge PDF",         "icon": "⊕",  "color": "#DC2626", "desc": "Combine PDFs in the order you want."},
+    {"key": "Split PDF",         "icon": "✂",  "color": "#EF4444", "desc": "Separate one page or a whole set."},
+    {"key": "Extract Pages",     "icon": "↓",  "color": "#16A34A", "desc": "Pull specific pages out as a new PDF."},
+    {"key": "PDF to Word",       "icon": "W",  "color": "#2563EB", "desc": "Convert PDF to editable DOCX."},
+    {"key": "PDF to PowerPoint", "icon": "P",  "color": "#E11D48", "desc": "Turn PDF into PPTX slideshows."},
+    {"key": "PDF to JPG",        "icon": "🖼", "color": "#F59E0B", "desc": "Convert each PDF page into a JPG."},
+    {"key": "Edit PDF",          "icon": "✎",  "color": "#7C3AED", "desc": "Add text, draw, highlight, place images, reorder pages.", "new": True},
+]
+
+
+def _tool_card(card: dict):
+    with st.container(border=True):
+        new_badge = '<div class="tool-new">NEW</div>' if card.get("new") else ""
+        html = (
+            f'<div class="tool-card">'
+            f'{new_badge}'
+            f'<div class="tool-icon" style="color: {card["color"]};">{card["icon"]}</div>'
+            f'<div class="tool-title">{card["key"]}</div>'
+            f'<div class="tool-desc">{card["desc"]}</div>'
+            f'</div>'
+        )
+        st.markdown(html, unsafe_allow_html=True)
+        st.markdown('<div class="tool-open">', unsafe_allow_html=True)
+        if st.button("Open →", key=f"tool_btn_{card['key']}", use_container_width=True):
+            goto(card["key"])
+        st.markdown("</div>", unsafe_allow_html=True)
 
 
 def render_home():
     st.markdown(
         f"""
-        <div style="text-align:center; padding: 2.5rem 0 1.5rem 0;">
+        <div style="text-align:center; padding: 1.75rem 0 1.25rem 0;">
             <h1>The PDF toolkit<br/>you'll <span style="color:{ACCENT};">love</span>.</h1>
-            <p class="pdfy-sub" style="margin: 1rem auto 0; max-width: 560px;">
+            <p class="pdfy-sub" style="margin: 1rem auto 0; max-width: 580px;">
                 Merge, split, extract, convert, and edit PDFs — all powered by pure
                 Python on a fast server. No file size hassle, no ads, just the tools
                 you need in one calm, friendly place.
@@ -352,45 +496,31 @@ def render_home():
         unsafe_allow_html=True,
     )
 
-    st.markdown("<div style='height:1.5rem;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='height:0.5rem;'></div>", unsafe_allow_html=True)
     st.markdown(
         f"""
-        <div style="text-align:center; margin-bottom:1.5rem;">
-            <h2 style="margin:0;">PDFY supports…</h2>
-            <p style="color:{MUTED}; margin-top:0.4rem;">A handful of focused tools, grouped by what you want to do.</p>
+        <div style="text-align:center; margin-bottom:1.4rem;">
+            <h2 style="margin:0;">Every tool you need</h2>
+            <p class="pdfy-sub" style="margin-top:0.4rem;">Pick a tool to get started — every one is fully Python under the hood.</p>
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    cards = [
-        ("🧩", "Combine & Split", "Merge PDFs, split a doc by page ranges, or extract a few pages.",
-         ["Merge PDF", "Split PDF", "Extract Pages"]),
-        ("🔄", "Convert", "Turn PDFs into JPG images, editable Word documents, or PowerPoint slides.",
-         ["PDF to JPG", "PDF to Word", "PDF to PowerPoint"]),
-        ("🖊️", "Edit", "Add text, draw, highlight, place images, and rotate, delete or reorder pages.",
-         ["Edit PDF"]),
-    ]
-    cols = st.columns(3, gap="medium")
-    for col, (emoji, title, desc, links) in zip(cols, cards):
-        with col:
-            with st.container(border=False):
-                st.markdown(
-                    f"""
-                    <div class="pdfy-card">
-                        <span class="pdfy-icon">{emoji}</span>
-                        <h4>{title}</h4>
-                        <p>{desc}</p>
-                        <div style="margin-top:0.75rem;">
-                            {' '.join(f'<span style="display:inline-block; background:{ACCENT_SOFT}; color:{ACCENT}; padding:3px 10px; border-radius:999px; font-size:0.78rem; font-weight:600; margin:2px 4px 2px 0;">{l}</span>' for l in links)}
-                        </div>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
+    n_cols = 4
+    for i in range(0, len(TOOL_CARDS), n_cols):
+        row = TOOL_CARDS[i : i + n_cols]
+        cols = st.columns(n_cols, gap="small")
+        for col, card in zip(cols, row):
+            with col:
+                _tool_card(card)
+        # Fill the remaining columns to keep the grid even
+        for j in range(len(row), n_cols):
+            with cols[j]:
+                st.markdown("<div style='height:1px;'></div>", unsafe_allow_html=True)
 
     st.markdown(
-        f"""
+        """
         <div class="pdfy-footer">
             © 2026 PDFY · Built fully in Python with Streamlit, pypdf, pdf2image, pdf2docx, python-pptx, PyMuPDF, and Pillow.
         </div>
@@ -1000,7 +1130,7 @@ def render_edit():
 
 
 def main():
-    page = top_nav()
+    page = top_bar()
     if page == "Home":
         render_home()
     elif page == "Merge PDF":
